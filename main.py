@@ -12,26 +12,27 @@ from telegram.ext import (
     filters,
 )
 
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO,
-)
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET")
+RENDER_URL = os.getenv("RENDER_EXTERNAL_URL")
+PORT = int(os.getenv("PORT", "10000"))
 
 MODEL = "openai/gpt-oss-120b"
+
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "Привет! 👋 Я NeuroPilot — твой ИИ-помощник.\n\n"
-        "Задавай любой вопрос, и я постараюсь помочь!"
+        "Задавай вопросы, и я постараюсь помочь!"
     )
+
 
 async def ask_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
     question = update.message.text
-
-    await update.message.reply_text("🤔 Думаю над ответом...")
 
     try:
         async with httpx.AsyncClient(timeout=60) as client:
@@ -46,12 +47,12 @@ async def ask_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     "messages": [
                         {
                             "role": "system",
-                            "content": "Ты полезный ИИ-помощник. Отвечай понятно, дружелюбно и на русском языке."
+                            "content": (
+                                "Ты дружелюбный ИИ-помощник. "
+                                "Отвечай понятно и на русском языке."
+                            ),
                         },
-                        {
-                            "role": "user",
-                            "content": question
-                        }
+                        {"role": "user", "content": question},
                     ],
                     "temperature": 0.7,
                 },
@@ -64,14 +65,15 @@ async def ask_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(answer[:4000])
 
     except Exception:
-        logging.exception("Ошибка при обращении к Groq")
+        logger.exception("Ошибка Groq API")
         await update.message.reply_text(
-            "Извини, сейчас не получилось получить ответ. Попробуй позже."
+            "Извини, произошла ошибка. Попробуй ещё раз позже."
         )
 
+
 def main():
-    if not BOT_TOKEN or not GROQ_API_KEY:
-        raise RuntimeError("BOT_TOKEN или GROQ_API_KEY не настроен")
+    if not all([BOT_TOKEN, GROQ_API_KEY, WEBHOOK_SECRET, RENDER_URL]):
+        raise RuntimeError("Не настроены переменные окружения")
 
     app = Application.builder().token(BOT_TOKEN).build()
 
@@ -80,8 +82,15 @@ def main():
         MessageHandler(filters.TEXT & ~filters.COMMAND, ask_ai)
     )
 
-    print("NeuroPilot запущен!")
-    app.run_polling()
+    app.run_webhook(
+        listen="0.0.0.0",
+        port=PORT,
+        url_path=WEBHOOK_SECRET,
+        webhook_url=f"{RENDER_URL.rstrip('/')}/{WEBHOOK_SECRET}",
+        secret_token=WEBHOOK_SECRET,
+        allowed_updates=Update.ALL_TYPES,
+    )
+
 
 if __name__ == "__main__":
     main()
