@@ -57,7 +57,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def ask_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        question = update.message.text
+    question = update.message.text
     user_id = update.effective_user.id
 
     try:
