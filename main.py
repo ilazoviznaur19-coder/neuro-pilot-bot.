@@ -35,7 +35,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def ask_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    question = update.message.text    user_id = update.effective_user.id
+    question = update.message.text    
+    user_id = update.effective_user.id
     today = datetime.now(timezone.utc).date()
 
     saved_date, count = user_usage.get(user_id, (today, 0))
