@@ -116,7 +116,7 @@ def main():
     if not all([BOT_TOKEN, GROQ_API_KEY, WEBHOOK_SECRET, RENDER_URL]):
         raise RuntimeError("Не настроены переменные окружения")
 
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = Application.builder().token(BOT_TOKEN).post_init(init_db).build()
 
     app.add_handler(CommandHandler("start", start))
     app.add_handler(
