@@ -47,7 +47,6 @@ async def init_db(application):
         await conn.commit()
     finally:
         await conn.close()
-user_usage = {}
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
