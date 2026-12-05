@@ -1,5 +1,6 @@
 
 import os
+from datetime import datetime, timezone
 import logging
 import httpx
 
@@ -22,6 +23,8 @@ RENDER_URL = os.getenv("RENDER_EXTERNAL_URL")
 PORT = int(os.getenv("PORT", "10000"))
 
 MODEL = "openai/gpt-oss-120b"
+DAILY_LIMIT = 5
+user_usage = {}
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -32,7 +35,21 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def ask_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    question = update.message.text
+    question = update.message.text    user_id = update.effective_user.id
+    today = datetime.now(timezone.utc).date()
+
+    saved_date, count = user_usage.get(user_id, (today, 0))
+
+    if saved_date != today:
+        count = 0
+
+    if count >= DAILY_LIMIT:
+        await update.message.reply_text(
+            "Ты использовал 5 бесплатных вопросов на сегодня. Попробуй завтра! 😊"
+        )
+        return
+
+    user_usage[user_id] = (today, count + 1)
 
     try:
         async with httpx.AsyncClient(timeout=60) as client:
