@@ -3,6 +3,7 @@ import os
 from datetime import datetime, timezone
 import logging
 import httpx
+import psycopg
 
 from telegram import Update
 from telegram.ext import (
