@@ -26,6 +26,27 @@ PORT = int(os.getenv("PORT", "10000"))
 
 MODEL = "openai/gpt-oss-120b"
 DAILY_LIMIT = 5
+async def init_db(application):
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL не настроен")
+
+    conn = await psycopg.AsyncConnection.connect(
+        DATABASE_URL,
+        sslmode="require"
+    )
+
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute("""
+                CREATE TABLE IF NOT EXISTS user_usage (
+                    user_id BIGINT PRIMARY KEY,
+                    usage_date DATE NOT NULL,
+                    question_count INTEGER NOT NULL DEFAULT 0
+                )
+            """)
+        await conn.commit()
+    finally:
+        await conn.close()
 user_usage = {}
 
 
