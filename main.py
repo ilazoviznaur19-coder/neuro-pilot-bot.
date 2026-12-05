@@ -57,22 +57,53 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def ask_ai(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    question = update.message.text    
+        question = update.message.text
     user_id = update.effective_user.id
-    today = datetime.now(timezone.utc).date()
 
-    saved_date, count = user_usage.get(user_id, (today, 0))
+    try:
+        conn = await psycopg.AsyncConnection.connect(
+            DATABASE_URL,
+            sslmode="require"
+        )
 
-    if saved_date != today:
-        count = 0
+        try:
+            async with conn.cursor() as cur:
+                await cur.execute(
+                    """
+                    INSERT INTO user_usage
+                        (user_id, usage_date, question_count)
+                    VALUES (%s, CURRENT_DATE, 1)
+                    ON CONFLICT (user_id) DO UPDATE
+                    SET usage_date = CURRENT_DATE,
+                        question_count = CASE
+                            WHEN user_usage.usage_date = CURRENT_DATE
+                            THEN user_usage.question_count + 1
+                            ELSE 1
+                        END
+                    WHERE user_usage.usage_date <> CURRENT_DATE
+                       OR user_usage.question_count < %s
+                    RETURNING question_count
+                    """,
+                    (user_id, DAILY_LIMIT)
+                )
+                usage_row = await cur.fetchone()
 
-    if count >= DAILY_LIMIT:
+            await conn.commit()
+        finally:
+            await conn.close()
+
+        if usage_row is None:
+            await update.message.reply_text(
+                "Ты использовал 5 бесплатных вопросов на сегодня. Попробуй завтра! 😊"
+            )
+            return
+
+    except Exception:
+        logger.exception("Ошибка базы данных")
         await update.message.reply_text(
-            "Ты использовал 5 бесплатных вопросов на сегодня. Попробуй завтра! 😊"
+            "Не удалось проверить лимит. Попробуй позже."
         )
         return
-
-    user_usage[user_id] = (today, count + 1)
 
     try:
         async with httpx.AsyncClient(timeout=60) as client:
